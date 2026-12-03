@@ -1,5 +1,5 @@
 import type { Transport } from "viem";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import { defaultShouldThrow, failover } from "../../src/transports/failover/index.js";
 
@@ -164,6 +164,15 @@ describe("failover", () => {
 
   it("rejects empty transport arrays at composition time", () => {
     expect(() => failover([])).toThrow(/at least one transport/i);
+  });
+
+  it("is typed with a homogeneous branch type, while its runtime type stays failover", () => {
+    const branch = rawTransport(vi.fn()) as unknown as Transport<"viem-dlc-cache">;
+    const joined = failover([branch, branch]);
+
+    // Type-level only: checked by `tsc -p test/tsconfig.json`, not by `vitest run`.
+    expectTypeOf<ReturnType<typeof joined>["config"]["type"]>().toEqualTypeOf<"viem-dlc-cache">();
+    expect(joined(buildParams).config.type).toBe("viem-dlc-failover");
   });
 });
 

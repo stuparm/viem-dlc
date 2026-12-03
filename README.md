@@ -295,6 +295,11 @@ Each branch's `logsDivider` chunks requests at its own `maxBlockRange`, so neith
 is sized for the lowest common denominator. The shared `Store` means partial fetches from
 branch A persist in cache and are visible to branch B on fallover, making recovery cheap.
 
+The returned transport is typed with its branches' transport type, so the `failover` above
+type-checks as a `Transport<"viem-dlc-cache">`. A type that also requires the branch values, such
+as `ReturnType<typeof cache>` with its `store`, still rejects it: branch values are not exposed.
+The runtime `type`, `key` and `name` stay `viem-dlc-failover`.
+
 `failover` only sees errors that escape per-branch halving (`logsDivider` range-halving and
 `deployless` halving run inside each branch first). By default, contract reverts and
 user-rejection errors propagate immediately instead of triggering fallover — pass a custom

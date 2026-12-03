@@ -26,16 +26,23 @@ export interface FailoverConfig {
  * every branch fails, the last error is rethrown. Halving for range/size errors should be
  * handled inside each branch — `failover` only sees errors that escape.
  *
+ * The returned transport is typed with its branches' transport type: when every branch is a
+ * `cache(...)`, the result type-checks as a `Transport<"viem-dlc-cache">`. Only the name is
+ * carried: branch values (such as a cache's `store`) are not forwarded, so a type that requires
+ * them still rejects it. At runtime `config.type`, `key` and `name` stay `viem-dlc-failover`, so
+ * telemetry and logs can still tell a failover from a single branch. Mixed branches type as the
+ * union of their types.
+ *
  * @example
  * const transport = failover([
  *   cache(http(rpcA), [{ ... }, { maxBlockRange: M_A }, ...]),
  *   cache(http(rpcB), [{ ... }, { maxBlockRange: M_B }, ...]),
  * ]);
  */
-export function failover<S extends RpcSchema>(
-  transports: readonly Transport<string, unknown, EIP1193RequestFn<S>>[],
+export function failover<type extends string, S extends RpcSchema>(
+  transports: readonly Transport<type, unknown, EIP1193RequestFn<S>>[],
   { shouldThrow = defaultShouldThrow }: FailoverConfig = {},
-): Transport<typeof failoverTransportKey, Record<string, never>, EIP1193RequestFn<S>> {
+): Transport<type, Record<string, never>, EIP1193RequestFn<S>> {
   if (transports.length === 0) {
     throw new Error("[failover] requires at least one transport");
   }
@@ -101,7 +108,8 @@ export function failover<S extends RpcSchema>(
       config: {
         key: failoverTransportKey,
         name: "[viem-dlc] failover",
-        type: failoverTransportKey,
+        // Typed as the branches' type (see JSDoc above); the runtime identity stays `failover`.
+        type: failoverTransportKey as string as type,
         request: observed,
         retryCount: 0,
       },
