@@ -211,10 +211,13 @@ function extractErrorData(e: unknown): { code: number | undefined; message: stri
 /**
  * Error patterns that indicate "block range too large" from various RPC providers.
  * Patterns are checked in order - more specific matches first.
+ *
+ * -32005 ("limit exceeded") is not matched by code alone: providers also use it for rate limits
+ * and refusals, where splitting the range only sends more requests. A -32005 counts as a range
+ * error only when its message matches one of the patterns below.
  */
 const BLOCK_RANGE_ERROR_PATTERNS: { code?: number; message?: RegExp }[] = [
   { code: -32602 },
-  { code: -32005 },
   { code: -32012 },
   { code: -32000 },
   { message: /range.*exceed/i },

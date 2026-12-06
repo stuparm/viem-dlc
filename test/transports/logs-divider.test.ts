@@ -372,6 +372,27 @@ describe("handleEthGetLogs", () => {
       );
     });
 
+    it("propagates a -32005 rate limit without splitting the range", async () => {
+      let attempts = 0;
+      const requestFn = vi.fn().mockImplementation(async (args) => {
+        if (args.method === "eth_blockNumber") {
+          return toHex(100n);
+        }
+        attempts++;
+        throw createRangeError(-32005, "rate-limit exceeded");
+      });
+
+      await expect(
+        handleEthGetLogs(
+          requestFn,
+          [{ fromBlock: "0x0", toBlock: "0x63" }], // 100 blocks
+          { ...defaultConfig, maxBlockRange: 100 },
+        ),
+      ).rejects.toThrow("rate-limit exceeded");
+      // Halving would only send more requests to an upstream that is already limiting.
+      expect(attempts).toBe(1);
+    });
+
     it("propagates error when single block still fails", async () => {
       const requestFn = vi.fn().mockImplementation(async (args) => {
         if (args.method === "eth_blockNumber") {

@@ -1,3 +1,4 @@
+import { LimitExceededRpcError, RpcRequestError } from "viem";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -257,11 +258,6 @@ describe("classifyBlockRangeError", () => {
       expect(classifyBlockRangeError(error)).toBe("range");
     });
 
-    it("detects -32005 errors", () => {
-      const error = createRpcError(-32005, "Limit exceeded");
-      expect(classifyBlockRangeError(error)).toBe("range");
-    });
-
     it("detects -32012 errors", () => {
       const error = createRpcError(-32012, "Query limit");
       expect(classifyBlockRangeError(error)).toBe("range");
@@ -327,6 +323,11 @@ describe("classifyBlockRangeError", () => {
       expect(classifyBlockRangeError(error)).toBe("timeout");
     });
 
+    it("detects Infura's -32005 query timeout", () => {
+      const error = createRpcError(-32005, "query timeout exceeded");
+      expect(classifyBlockRangeError(error)).toBe("timeout");
+    });
+
     it("detects HTTP 408 / 504 / 524 status codes", () => {
       for (const status of [408, 504, 524]) {
         const error = Object.assign(new Error("upstream"), { status });
@@ -338,6 +339,28 @@ describe("classifyBlockRangeError", () => {
   describe("non-matching errors", () => {
     it("returns null for unrelated error codes", () => {
       const error = createRpcError(-32601, "Method not found");
+      expect(classifyBlockRangeError(error)).toBe(null);
+    });
+
+    it("returns null for -32005 rate limits and refusals", () => {
+      for (const message of [
+        "Limit exceeded",
+        "limit exceeded", // BNB Chain public RPC (bsc-dataseed)
+        "rate-limit exceeded", // eRPC
+        "rate limited",
+      ]) {
+        expect(classifyBlockRangeError(createRpcError(-32005, message))).toBe(null);
+      }
+    });
+
+    it("returns null for a -32005 rate limit as viem surfaces it", () => {
+      const error = new LimitExceededRpcError(
+        new RpcRequestError({
+          body: { method: "eth_getLogs", params: [{ fromBlock: "0x0", toBlock: "0x63" }] },
+          error: { code: -32005, message: "rate-limit exceeded" },
+          url: "https://rpc.example.com",
+        }),
+      );
       expect(classifyBlockRangeError(error)).toBe(null);
     });
 
